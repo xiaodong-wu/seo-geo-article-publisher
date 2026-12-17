@@ -87,7 +87,11 @@ After API success, verify the article detail page:
 - the `responsive-v1` article style marker and `.article-content` wrapper appear in page HTML
 - every color variable recorded in the row's `theme-colors.json` appears with the same value in the
   published article CSS
-- no `<nav class="article-toc">` or unreplaced `[IMAGE_BASE64]` remains
+- exactly one `article.article-content` identifies the article body. Reject every descendant
+  `nav.article-toc`, including when a template TOC is also present. Ignore template TOCs outside
+  the article, before or after it. Record `article_toc_count` and `ignored_template_toc_count`
+  separately. A missing or ambiguous article boundary fails verification.
+- no unreplaced `[IMAGE_BASE64]` remains
 
 Verify the returned thumbnail separately:
 

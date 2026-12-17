@@ -15,7 +15,6 @@ import sys
 from collections import Counter
 from datetime import date
 from difflib import SequenceMatcher
-from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -23,9 +22,9 @@ from PIL import Image, ImageOps
 
 
 # Load the sibling by path, including when invoked through importlib.
-article_structure_error = runpy.run_path(
-    str(Path(__file__).with_name("article_structure.py"))
-)["article_structure_error"]
+_structure = runpy.run_path(str(Path(__file__).with_name("article_structure.py")))
+ArticleScopeParser = _structure["ArticleScopeParser"]
+article_structure_error = _structure["article_structure_error"]
 
 ANCHOR_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9'’/-]*")
@@ -960,9 +959,9 @@ def perceptual_hash_distance(first: str, second: str) -> int:
     return bin(int(first, 16) ^ int(second, 16)).count("1")
 
 
-class ArticleParser(HTMLParser):
+class ArticleParser(ArticleScopeParser):
     def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
+        super().__init__()
         self.errors: list[str] = []
         self.text_parts: list[str] = []
         self.style_parts: list[str] = []
@@ -975,8 +974,6 @@ class ArticleParser(HTMLParser):
         self.img_count = 0
         self.style_count = 0
         self.responsive_style_count = 0
-        self.article_wrapper_count = 0
-        self.article_toc_count = 0
         self.table_count = 0
         self.wrapped_table_count = 0
         self.figure_count = 0
@@ -990,7 +987,6 @@ class ArticleParser(HTMLParser):
         self._current_link_text: list[str] = []
         self._style_depth = 0
         self._ignored_depth = 0
-        self._article_depth = 0
         self._table_wrap_depth = 0
         self._div_table_wrap_stack: list[bool] = []
         self._paragraph_depth = 0
@@ -1018,10 +1014,8 @@ class ArticleParser(HTMLParser):
         if tag == "script":
             self._ignored_depth += 1
             return
+        super().handle_starttag(tag, attrs)
         if tag == "article":
-            if "article-content" in classes:
-                self.article_wrapper_count += 1
-                self._article_depth += 1
             return
         if self._article_depth and tag in ARTICLE_KEYWORD_BLOCK_TAGS:
             self._content_block_stack.append({"tag": tag, "parts": []})
@@ -1064,9 +1058,6 @@ class ArticleParser(HTMLParser):
             if tag == "h2":
                 self._seen_h2 = True
             self._current_heading = {"tag": tag, "id": values.get("id", ""), "text": ""}
-        elif tag == "nav":
-            if "article-toc" in classes:
-                self.article_toc_count += 1
         elif tag == "p" and self._article_depth:
             self._paragraph_depth += 1
             if self.first_paragraph_index is None:
@@ -1165,9 +1156,9 @@ class ArticleParser(HTMLParser):
             was_table_wrap = self._div_table_wrap_stack.pop()
             if was_table_wrap:
                 self._table_wrap_depth -= 1
-        elif tag == "article" and self._article_depth:
+        elif tag == "article" and self._article_depth == 1:
             self._active_h3_section = None
-            self._article_depth -= 1
+        super().handle_endtag(tag)
         if self._cta_marker_stack and tag == self._cta_marker_stack[-1]:
             self._cta_marker_stack.pop()
 
@@ -3518,6 +3509,8 @@ def validate(args: argparse.Namespace) -> dict[str, object]:
             "placeholders": placeholder_count,
             "responsive_style_blocks": parser.responsive_style_count,
             "article_wrappers": parser.article_wrapper_count,
+            "article_toc_count": parser.article_toc_count,
+            "ignored_template_toc_count": parser.ignored_template_toc_count,
             "tables": parser.table_count,
             "table_wrappers": parser.wrapped_table_count,
             "theme_evidence_observations": theme_evidence_count,

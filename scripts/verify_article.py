@@ -11,7 +11,6 @@ import sys
 import time
 import warnings
 from html import unescape
-from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
@@ -21,17 +20,17 @@ import requests
 
 
 # Load the sibling by path, including when invoked through importlib.
-article_structure_error = runpy.run_path(
-    str(Path(__file__).with_name("article_structure.py"))
-)["article_structure_error"]
+_structure = runpy.run_path(str(Path(__file__).with_name("article_structure.py")))
+ArticleScopeParser = _structure["ArticleScopeParser"]
+article_structure_error = _structure["article_structure_error"]
 
 SPACE_RE = re.compile(r"\s+")
 REQUEST_TIMEOUT = (15, 45)
 
 
-class TextExtractor(HTMLParser):
+class TextExtractor(ArticleScopeParser):
     def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
+        super().__init__()
         self.parts: list[str] = []
 
     def handle_data(self, data: str) -> None:
@@ -113,11 +112,12 @@ def check_once(
     thumbnail_present_on_listing = False
     thumbnail_content_type = ""
 
+    parser = TextExtractor()
     if article_request_error:
         errors.append(article_request_error)
     elif article_response is not None:
-        parser = TextExtractor()
         parser.feed(article_response.text)
+        parser.close()
         structure_error = article_structure_error(article_response.text)
         if structure_error:
             errors.append(structure_error)
@@ -152,12 +152,10 @@ def check_once(
             flags=re.IGNORECASE,
         ):
             errors.append("responsive article style marker not found")
-        if not re.search(
-            r"<article\b[^>]*\bclass=[\"'][^\"']*\barticle-content\b[^\"']*[\"']",
-            article_response.text,
-            flags=re.IGNORECASE,
-        ):
+        if not parser.article_wrapper_count:
             errors.append("article-content wrapper not found")
+        elif parser.article_wrapper_count != 1:
+            errors.append("multiple article-content wrappers found")
         missing_theme_colors = [
             variable
             for variable, color in theme_colors.items()
@@ -171,11 +169,7 @@ def check_once(
             errors.append(
                 "missing site-theme color variables: " + ", ".join(missing_theme_colors)
             )
-        if re.search(
-            r"<nav\b[^>]*\bclass=[\"'][^\"']*\barticle-toc\b[^\"']*[\"']",
-            article_response.text,
-            flags=re.IGNORECASE,
-        ):
+        if parser.article_toc_count:
             errors.append("article table of contents must not be present")
         if "[IMAGE_BASE64]" in article_response.text:
             errors.append("unreplaced image placeholder found")
@@ -210,6 +204,9 @@ def check_once(
         "article_page": {
             "url": url,
             "http_status": article_status,
+            "article_wrappers": parser.article_wrapper_count,
+            "article_toc_count": parser.article_toc_count,
+            "ignored_template_toc_count": parser.ignored_template_toc_count,
             "content_images_present": content_images_present,
         },
         "thumbnail_asset": {

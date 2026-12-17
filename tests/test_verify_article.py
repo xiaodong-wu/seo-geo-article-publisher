@@ -89,6 +89,41 @@ class VerifyArticleTests(unittest.TestCase):
                 THEME_COLORS,
             )
 
+    def test_template_navigation_before_and_after_article_is_ignored(self):
+        nav = b'<nav class="sticky article-toc"><a href="#first">Contents</a></nav>'
+        markup = ARTICLE_HTML.replace(
+            b"<article ", b'<div class="article-layout">' + nav + b"<article "
+        ).replace(b"</article>", b"</article>" + nav + b"</div>")
+        self.server.routes["/article.html"] = (200, "text/html; charset=utf-8", markup)
+        result = self.check()
+        self.assertTrue(result["verified"], result["errors"])
+        self.assertEqual(result["article_page"]["article_toc_count"], 0)
+        self.assertEqual(result["article_page"]["ignored_template_toc_count"], 2)
+
+    def test_body_navigation_fails_even_with_an_outer_toc_and_nested_article(self):
+        markup = ARTICLE_HTML.replace(
+            b"</article>",
+            b"<article>Nested</article><section><nav class='sticky article-toc'>"
+            b"</nav></section></article><nav class=article-toc></nav>",
+        )
+        self.server.routes["/article.html"] = (200, "text/html; charset=utf-8", markup)
+        result = self.check()
+        self.assertFalse(result["verified"])
+        self.assertIn("article table of contents must not be present", result["errors"])
+        self.assertEqual(result["article_page"]["article_toc_count"], 1)
+        self.assertEqual(result["article_page"]["ignored_template_toc_count"], 1)
+
+    def test_no_unique_body_fails_even_without_a_toc(self):
+        for markup in (
+            ARTICLE_HTML.replace(b'<article class=', b'<article data-class='),
+            ARTICLE_HTML.replace(b"</article>", b"</article><article class=article-content></article>"),
+        ):
+            with self.subTest(markup=markup):
+                self.server.routes["/article.html"] = (200, "text/html; charset=utf-8", markup)
+                result = self.check()
+                self.assertFalse(result["verified"])
+                self.assertTrue(any("wrapper" in e for e in result["errors"]))
+
     def test_cms_closing_table_at_article_end_still_fails(self) -> None:
         markup = ARTICLE_HTML.replace(
             b"</article>",

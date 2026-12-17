@@ -35,6 +35,8 @@ It combines keyword-led search-intent research, title and outline diversity, sit
   decorative microtext differences may pass when they do not identify the product or support an
   article claim. Body-image reviews also verify the section's explanation remains accurate.
 - Validates content structure, length, FAQ count, links, theme contrast, image diversity, and product-identity evidence.
+- Checks for an unwanted table of contents within the article body before and after publication.
+  Template navigation outside the body is counted separately and does not block publication.
 - Publishes through a multipart WUZHICMS endpoint, checks body images on the article detail page,
   and verifies the thumbnail asset plus its appearance on the article listing page.
 - Keeps publishing keys out of files, command arguments, logs, and reports.

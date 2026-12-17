@@ -338,8 +338,10 @@ spreadsheet. Never expose, persist, or repeat a publishing key.
      `article_listing_url`, returned thumbnail path, returned content-image paths, and
      `theme-colors.json`.
    - Check the exact title, every returned content-image path, responsive style marker, complete
-     site-theme palette, `.article-content` wrapper, absence of the old TOC, and placeholder
-     replacement on the article detail page. Do not require the thumbnail path on the detail page.
+     site-theme palette, one `article.article-content` wrapper, and placeholder replacement on
+     the article detail page. In both draft and public checks, reject `nav.article-toc` anywhere
+     inside that wrapper. Ignore site-generated TOCs outside the wrapper, including siblings
+     in the same layout. Do not require the thumbnail path on the detail page.
    - Check the returned thumbnail separately: require its same-site `.webp` path to return HTTP 200
      with non-empty content, and require the path to appear on the recorded article listing page.
      Treat the complete detail-page, thumbnail-asset, and listing-page result as one verification

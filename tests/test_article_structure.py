@@ -11,6 +11,29 @@ AFTER = '<p>Explanation</p><h2>FAQ</h2></article>'
 
 
 class ArticleStructureTests(unittest.TestCase):
+    def test_draft_and_live_parsers_use_the_same_body_boundary(self):
+        scripts = Path(__file__).resolve().parents[1] / "scripts"
+        for file, name in (("validate_article", "ArticleParser"), ("verify_article", "TextExtractor")):
+            parser_class = runpy.run_path(str(scripts / (file + ".py")))[name]
+            for inside in ("", "<NAV CLASS=article-toc></NAV>"):
+                with self.subTest(parser=name, inside=inside):
+                    parser = parser_class()
+                    parser.feed(
+                        '<article><nav class="article-toc"><a href="#host">Menu</a></nav>'
+                        '<article class="copy article-content main">'
+                        '<!-- <nav class="article-toc"></nav> -->'
+                        '<script>let example = "<nav class=article-toc>"</script>'
+                        '<nav data-class="article-toc" class="article-toc-extra"></nav>'
+                        '<article>Nested</article>' + inside + '<a href="#body">Body</a>'
+                        '</article><nav class="article-toc"></nav></article>'
+                    )
+                    parser.close()
+                    self.assertEqual(parser.article_wrapper_count, 1)
+                    self.assertEqual(parser.article_toc_count, int(bool(inside)))
+                    self.assertEqual(parser.ignored_template_toc_count, 2)
+                    if name == "ArticleParser":
+                        self.assertEqual(parser.links, [("#body", "Body")])
+
     def test_source_and_host_wrapped_tables(self):
         for html in (
             OPEN + TABLE + END + AFTER,

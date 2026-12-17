@@ -276,6 +276,8 @@ Use this order:
 
 Do not include an H1 in `content.html`; the WUZHICMS page template renders `title` as H1.
 Do not generate a table of contents, anchor directory, or `<nav class="article-toc">`.
+The TOC check applies only inside the sole `article.article-content` element. The site's
+template may supply its own navigation outside this element. Never copy it into the body.
 
 - Begin each section with a direct answer, then explain conditions, use cases, and limitations.
 - Keep heading, paragraph, list, figure, and table spacing natural; do not stack elements without

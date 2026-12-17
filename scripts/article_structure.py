@@ -1,6 +1,38 @@
-"""Check original article markup before an HTML parser can repair broken tables."""
+"""Track the article boundary and check original markup before browser repairs."""
 
 from html.parser import HTMLParser
+
+
+class ArticleScopeParser(HTMLParser):
+    """Count TOCs by their position relative to the submitted article body."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.article_wrapper_count = 0
+        self.article_toc_count = 0
+        self.ignored_template_toc_count = 0
+        self._article_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in {"article", "nav"}:
+            return
+        classes = (dict(attrs).get("class") or "").split()
+        if tag == "article":
+            body = "article-content" in classes
+            if body:
+                self.article_wrapper_count += 1
+            # A nested <article> without the body class also has an end tag.
+            if body or self._article_depth:
+                self._article_depth += 1
+        elif "article-toc" in classes:
+            if self._article_depth:
+                self.article_toc_count += 1
+            else:
+                self.ignored_template_toc_count += 1
+
+    def handle_endtag(self, tag):
+        if tag == "article" and self._article_depth:
+            self._article_depth -= 1
 
 
 # Browsers move illegal content before a table ("foster parenting"). A DOM
