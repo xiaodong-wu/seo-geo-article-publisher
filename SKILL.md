@@ -195,7 +195,11 @@ spreadsheet. Never expose, persist, or repeat a publishing key.
      requires it. Require WCAG AA contrast for normal text, links, headings, table-header text, and
      table body text; never sacrifice readability merely to copy a low-contrast site color.
    - Include readable element spacing and at least one responsive table inside
-     `.article-table-wrap`; preserve the style asset's mobile breakpoints.
+     `.article-table-wrap`. Preserve the style asset's mobile breakpoints. End every table,
+     row group and wrapper before continuing the article. For example, after the final
+     body row use `</tbody></table></div>` when there is one wrapper and no footer.
+     Check the original HTML before any DOM serialization. Confirm each table remains
+     next to its explanatory text and no page footer appears inside the article.
    - Keep every CSS `font-size` declaration as a fixed `px` value. Do not use `rem`, `em`, `%`,
      viewport units, or fluid `clamp()` expressions for text sizing because the host sites define
      root typography differently.

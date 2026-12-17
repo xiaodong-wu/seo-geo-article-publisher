@@ -89,6 +89,17 @@ class VerifyArticleTests(unittest.TestCase):
                 THEME_COLORS,
             )
 
+    def test_cms_closing_table_at_article_end_still_fails(self) -> None:
+        markup = ARTICLE_HTML.replace(
+            b"</article>",
+            b'<div class="article-table-wrap"><table><tbody><tr><td>10.20</td></tr>'
+            b'<p>Misplaced explanation</p><h2>FAQ</h2></tbody></table></div></article>',
+        )
+        self.server.routes["/article.html"] = (200, "text/html; charset=utf-8", markup)
+        result = self.check()
+        self.assertFalse(result["verified"])
+        self.assertTrue(any("Article structure" in e for e in result["errors"]))
+
     def test_thumbnail_need_not_appear_on_article_detail_page(self) -> None:
         result = self.check()
 

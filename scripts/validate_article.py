@@ -9,6 +9,7 @@ import importlib.util
 import json
 import math
 import re
+import runpy
 import statistics
 import sys
 from collections import Counter
@@ -20,6 +21,11 @@ from urllib.parse import urlparse
 
 from PIL import Image, ImageOps
 
+
+# Load the sibling by path, including when invoked through importlib.
+article_structure_error = runpy.run_path(
+    str(Path(__file__).with_name("article_structure.py"))
+)["article_structure_error"]
 
 ANCHOR_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9'’/-]*")
@@ -3221,6 +3227,9 @@ def validate(args: argparse.Namespace) -> dict[str, object]:
     parser.feed(content)
     parser.close()
     errors.extend(parser.errors)
+    structure_error = article_structure_error(content)
+    if structure_error:
+        errors.append(structure_error)
     (
         cta_word_count,
         cta_audience_terms,

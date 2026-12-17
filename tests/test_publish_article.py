@@ -231,6 +231,21 @@ class PublishingBoundaryTests(unittest.TestCase):
             self.assertEqual(publisher.main(), 0)
         return json.loads(output.getvalue())
 
+    def test_unclosed_table_stops_before_credentials_or_post(self) -> None:
+        content = Path(self.argv[self.argv.index("--content-file") + 1])
+        content.write_text(
+            '<article class="article-content"><div class="article-table-wrap">'
+            '<table><tbody><tr><td>10.20 kWh</td></tr>'
+            '<p>After the table</p>[IMAGE_BASE64][IMAGE_BASE64]</article>',
+            encoding="utf-8",
+        )
+        with mock.patch.object(publisher.getpass, "getpass") as prompt:
+            for extra in ([], ["--dry-run"]):
+                with self.assertRaisesRegex(ValueError, "Article structure"):
+                    self.run_main("--endpoint", self.endpoint, *extra)
+            prompt.assert_not_called()
+        self.assertEqual(self.server.requests_seen, [])
+
     def test_valid_route_sends_one_multipart_post_to_exact_path(self) -> None:
         result = self.run_main("--endpoint", self.endpoint)
         self.assertEqual(result["article_id"], 1)

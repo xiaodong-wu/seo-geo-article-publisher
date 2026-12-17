@@ -8,6 +8,7 @@ import getpass
 import json
 import os
 import re
+import runpy
 import sys
 import warnings
 from contextlib import ExitStack
@@ -19,6 +20,11 @@ warnings.filterwarnings("ignore", message=r"urllib3 v2 only supports OpenSSL.*")
 import requests
 from PIL import Image
 
+
+# Load the sibling by path, including when invoked through importlib.
+article_structure_error = runpy.run_path(
+    str(Path(__file__).with_name("article_structure.py"))
+)["article_structure_error"]
 
 PLACEHOLDER = "[IMAGE_BASE64]"
 PUBLISH_PATH = "/index.php"
@@ -187,6 +193,10 @@ def main() -> int:
         raise ValueError("Provide one --content-image-alt value per body image")
     if content.count(PLACEHOLDER) != len(args.content_image):
         raise ValueError("Placeholder count must match the body-image count")
+
+    structure_error = article_structure_error(content)
+    if structure_error:
+        raise ValueError(structure_error)
 
     image_metrics = {
         "thumb": validate_webp(args.thumb),

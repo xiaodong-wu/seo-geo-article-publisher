@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import runpy
 import sys
 import time
 import warnings
@@ -18,6 +19,11 @@ warnings.filterwarnings("ignore", message=r"urllib3 v2 only supports OpenSSL.*")
 
 import requests
 
+
+# Load the sibling by path, including when invoked through importlib.
+article_structure_error = runpy.run_path(
+    str(Path(__file__).with_name("article_structure.py"))
+)["article_structure_error"]
 
 SPACE_RE = re.compile(r"\s+")
 REQUEST_TIMEOUT = (15, 45)
@@ -112,6 +118,9 @@ def check_once(
     elif article_response is not None:
         parser = TextExtractor()
         parser.feed(article_response.text)
+        structure_error = article_structure_error(article_response.text)
+        if structure_error:
+            errors.append(structure_error)
         page_text = normalize_space("".join(parser.parts))
         missing_content_images = [
             path
